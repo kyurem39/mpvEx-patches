@@ -1,3 +1,9 @@
+## [1.7.0-dev.2](https://github.com/kyurem39/mpvEx-patches/compare/v1.7.0-dev.1...v1.7.0-dev.2) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* Dim the fill-style choice when auto fill is off ([19f6be8](https://github.com/kyurem39/mpvEx-patches/commit/19f6be87f827d2b5b4e5682403cda15cfce29085))
+
 ## [1.7.0-dev.1](https://github.com/kyurem39/mpvEx-patches/compare/v1.6.0...v1.7.0-dev.1) (2026-12-01)
 
 ### ✨ New Features
