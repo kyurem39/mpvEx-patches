@@ -40,7 +40,6 @@ public class PatchSettingsActivity extends Activity {
 
     private View targetLangRow;
     private LinearLayout autoFillModeRow;
-    private TextView autoFillModeTitle;
     private AlertDialog autoFillModeDialog;
 
     @Override
@@ -315,8 +314,7 @@ public class PatchSettingsActivity extends Activity {
                 MorphePrefs.setSubtitleTranslationEnabled(PatchSettingsActivity.this, checked);
                 if (!checked) MorpheSubtitles.selectEmbeddedSubtitleLater(PatchSettingsActivity.this);
                 if (targetLangRow != null) {
-                    targetLangRow.setEnabled(checked);
-                    targetLangRow.setAlpha(checked ? 1.0f : 0.38f);
+                    setChoiceRowEnabled(targetLangRow, checked);
                 }
             }
         });
@@ -423,8 +421,7 @@ public class PatchSettingsActivity extends Activity {
             MorpheSubtitles.displayName(MorphePrefs.subtitleTargetLanguage(this), vietnamese),
             colors
         );
-        row.setEnabled(subEnabled);
-        row.setAlpha(subEnabled ? 1.0f : 0.38f);
+        setChoiceRowEnabled(row, subEnabled);
         row.setOnClickListener(view -> {
             if (row.isEnabled()) showLanguageDialog(vietnamese, dialogTheme, colors, summary);
         });
@@ -445,10 +442,10 @@ public class PatchSettingsActivity extends Activity {
         String[] choices = vietnamese
             ? new String[] { "Cắt (lấp đầy)", "Kéo giãn" }
             : new String[] { "Crop", "Stretch" };
-        autoFillModeTitle = new TextView(this);
-        autoFillModeTitle.setText(title);
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
         TextView summary = addChoiceLabels(
-            row, autoFillModeTitle, choices[MorphePrefs.isAutoFillStretch(this) ? 1 : 0], colors
+            row, titleView, choices[MorphePrefs.isAutoFillStretch(this) ? 1 : 0], colors
         );
         row.setOnClickListener(view -> {
             updateAutoFillModeEnabled();
@@ -474,20 +471,20 @@ public class PatchSettingsActivity extends Activity {
 
     private void updateAutoFillModeEnabled() {
         boolean enabled = MorphePrefs.isAutoFillEnabled(this);
-        float alpha = enabled ? 1.0f : 0.38f;
-        autoFillModeRow.setEnabled(enabled);
-        autoFillModeRow.setAlpha(alpha);
-        autoFillModeTitle.setEnabled(enabled);
-        autoFillModeTitle.setAlpha(alpha);
+        setChoiceRowEnabled(autoFillModeRow, enabled);
 
         if (autoFillModeDialog != null) {
             ListView choices = autoFillModeDialog.getListView();
-            choices.setEnabled(enabled);
-            choices.setAlpha(alpha);
+            setChoiceRowEnabled(choices, enabled);
             for (int i = 0; i < choices.getChildCount(); i++) {
                 choices.getChildAt(i).setEnabled(enabled);
             }
         }
+    }
+
+    private static void setChoiceRowEnabled(View row, boolean enabled) {
+        row.setEnabled(enabled);
+        row.setAlpha(enabled ? 1.0f : 0.38f);
     }
 
     private TextView addChoiceLabels(LinearLayout row, TextView title, String summaryText, PanelColors colors) {
