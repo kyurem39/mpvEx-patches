@@ -1,3 +1,9 @@
+## [1.7.0-dev.1](https://github.com/kyurem39/mpvEx-patches/compare/v1.6.0...v1.7.0-dev.1) (2026-12-01)
+
+### ✨ New Features
+
+* Add auto fill screen patch ([f69b9cb](https://github.com/kyurem39/mpvEx-patches/commit/f69b9cb5c7a31f208d2bdbada6d7bec445baa80c))
+
 ## [1.6.0](https://github.com/kyurem39/mpvEx-patches/compare/v1.5.0...v1.6.0) (2026-11-08)
 
 ### 🐛 Bug Fixes
