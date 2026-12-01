@@ -169,6 +169,24 @@ public class PatchSettingsActivity extends Activity {
             addIndependentAudioRow(card, audioEnabled, vietnamese, colors);
         }
 
+        if (MorpheHook.isAutoFillAvailable()) {
+            if (card.getChildCount() > 0) {
+                addCardDivider(card, colors.divider);
+            }
+            addSwitchRow(
+                card,
+                MorphePrefs.isAutoFillEnabled(this),
+                vietnamese ? "Tự động lấp đầy màn hình" : "Auto fill screen",
+                vietnamese
+                    ? "Khi bắt đầu phát, nếu video chưa lấp đầy chiều cao màn hình thì tự chuyển sang chế độ cắt hoặc kéo giãn."
+                    : "At playback start, crop or stretch the video if it does not fill the screen height.",
+                colors,
+                (switchView, checked) -> MorphePrefs.setAutoFillEnabled(this, checked)
+            );
+            addCardDivider(card, colors.divider);
+            addAutoFillModeRow(card, vietnamese, dialogTheme, colors);
+        }
+
         content.addView(card);
 
         // Footer / Version
@@ -317,24 +335,40 @@ public class PatchSettingsActivity extends Activity {
         boolean vietnamese,
         final PanelColors colors
     ) {
+        addSwitchRow(
+            card,
+            enabled,
+            vietnamese ? "Âm thanh độc lập" : "Independent audio",
+            vietnamese
+                ? "Phát video không làm dừng âm thanh của ứng dụng khác và ngược lại."
+                : "Play video without pausing other apps' audio, and keep playing when other apps start audio.",
+            colors,
+            (switchView, checked) -> MorphePrefs.setIndependentAudioEnabled(this, checked)
+        );
+    }
+
+    private void addSwitchRow(
+        LinearLayout card,
+        boolean enabled,
+        String titleText,
+        String descriptionText,
+        PanelColors colors,
+        Material3Switch.OnCheckedChangeListener listener
+    ) {
         LinearLayout row = createSelectableRow();
 
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText(vietnamese ? "Âm thanh độc lập" : "Independent audio");
+        title.setText(titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         title.setTextColor(colors.heading);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         labels.addView(title);
 
         TextView description = new TextView(this);
-        description.setText(
-            vietnamese
-                ? "Phát video không làm dừng âm thanh của ứng dụng khác và ngược lại."
-                : "Play video without pausing other apps' audio, and keep playing when other apps start audio."
-        );
+        description.setText(descriptionText);
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         description.setTextColor(colors.bodyText);
         description.setLineSpacing(0, 1.15f);
@@ -345,12 +379,7 @@ public class PatchSettingsActivity extends Activity {
 
         final Material3Switch toggle = new Material3Switch(this, colors);
         toggle.setChecked(enabled, false);
-        toggle.setOnCheckedChangeListener(new Material3Switch.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(Material3Switch switchView, boolean checked) {
-                MorphePrefs.setIndependentAudioEnabled(PatchSettingsActivity.this, checked);
-            }
-        });
+        toggle.setOnCheckedChangeListener(listener);
 
         LinearLayout.LayoutParams toggleLp = new LinearLayout.LayoutParams(
             dp(this, 52),
@@ -378,12 +407,54 @@ public class PatchSettingsActivity extends Activity {
     ) {
         final LinearLayout row = createSelectableRow();
         targetLangRow = row;
+        final TextView summary = addChoiceLabels(
+            row,
+            vietnamese ? "Ngôn ngữ đích phụ đề" : "Target subtitle language",
+            MorpheSubtitles.displayName(MorphePrefs.subtitleTargetLanguage(this), vietnamese),
+            colors
+        );
+        row.setEnabled(subEnabled);
+        row.setAlpha(subEnabled ? 1.0f : 0.38f);
+        row.setOnClickListener(view -> {
+            if (row.isEnabled()) showLanguageDialog(vietnamese, dialogTheme, colors, summary);
+        });
+        card.addView(row);
+    }
 
+    private void addAutoFillModeRow(
+        LinearLayout card,
+        boolean vietnamese,
+        int dialogTheme,
+        PanelColors colors
+    ) {
+        LinearLayout row = createSelectableRow();
+        String title = vietnamese
+            ? "Khi video chưa lấp đầy chiều cao màn hình"
+            : "When the video does not fill the height";
+        String[] choices = vietnamese
+            ? new String[] { "Cắt (lấp đầy)", "Kéo giãn" }
+            : new String[] { "Crop", "Stretch" };
+        TextView summary = addChoiceLabels(
+            row, title, choices[MorphePrefs.isAutoFillStretch(this) ? 1 : 0], colors
+        );
+        row.setOnClickListener(view -> showChoiceDialog(
+            vietnamese, dialogTheme, colors, title, choices,
+            MorphePrefs.isAutoFillStretch(this) ? 1 : 0,
+            (dialog, which) -> {
+                MorphePrefs.setAutoFillStretch(this, which == 1);
+                summary.setText(choices[which]);
+                dialog.dismiss();
+            }
+        ));
+        card.addView(row);
+    }
+
+    private TextView addChoiceLabels(LinearLayout row, String titleText, String summaryText, PanelColors colors) {
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText(vietnamese ? "Ngôn ngữ đích phụ đề" : "Target subtitle language");
+        title.setText(titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         title.setTextColor(colors.heading);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -393,12 +464,7 @@ public class PatchSettingsActivity extends Activity {
         summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         summary.setTextColor(colors.bodyText);
         summary.setPadding(0, dp(this, 3), dp(this, 8), 0);
-        summary.setText(
-            MorpheSubtitles.displayName(
-                MorphePrefs.subtitleTargetLanguage(this),
-                vietnamese
-            )
-        );
+        summary.setText(summaryText);
         labels.addView(summary);
 
         row.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -410,18 +476,7 @@ public class PatchSettingsActivity extends Activity {
         chevron.setPadding(dp(this, 4), 0, dp(this, 4), 0);
         row.addView(chevron);
 
-        row.setEnabled(subEnabled);
-        row.setAlpha(subEnabled ? 1.0f : 0.38f);
-
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (!row.isEnabled()) return;
-                showLanguageDialog(vietnamese, dialogTheme, colors, summary);
-            }
-        });
-
-        card.addView(row);
+        return summary;
     }
 
     private LinearLayout createSelectableRow() {
@@ -455,8 +510,29 @@ public class PatchSettingsActivity extends Activity {
             }
         }
 
+        showChoiceDialog(
+            vietnamese, dialogTheme, colors,
+            vietnamese ? "Chọn ngôn ngữ đích" : "Select target language",
+            names, selected,
+            (dialog, which) -> {
+                MorphePrefs.setSubtitleTargetLanguage(this, codes[which]);
+                summary.setText(names[which]);
+                dialog.dismiss();
+            }
+        );
+    }
+
+    private void showChoiceDialog(
+        boolean vietnamese,
+        int dialogTheme,
+        PanelColors colors,
+        String title,
+        String[] names,
+        int selected,
+        DialogInterface.OnClickListener onChoice
+    ) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this, dialogTheme);
-        builder.setTitle(vietnamese ? "Chọn ngôn ngữ đích" : "Select target language");
+        builder.setTitle(title);
 
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(
             this,
@@ -480,18 +556,7 @@ public class PatchSettingsActivity extends Activity {
             }
         };
 
-        builder.setSingleChoiceItems(
-            adapter,
-            selected,
-            new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialog, int which) {
-                    MorphePrefs.setSubtitleTargetLanguage(PatchSettingsActivity.this, codes[which]);
-                    summary.setText(names[which]);
-                    dialog.dismiss();
-                }
-            }
-        );
+        builder.setSingleChoiceItems(adapter, selected, onChoice);
         builder.setNegativeButton(vietnamese ? "Hủy" : "Cancel", null);
         AlertDialog dialog = builder.create();
         dialog.show();
