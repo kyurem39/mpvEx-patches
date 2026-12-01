@@ -24,8 +24,11 @@ import android.widget.ArrayAdapter;
 import android.widget.CheckedTextView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.function.BooleanSupplier;
 
 /**
  * Full-page settings screen for kyurem39's patches.
@@ -36,6 +39,9 @@ public class PatchSettingsActivity extends Activity {
     private static final int HEADER_BOTTOM_DP = 24;
 
     private View targetLangRow;
+    private LinearLayout autoFillModeRow;
+    private TextView autoFillModeTitle;
+    private AlertDialog autoFillModeDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -181,7 +187,10 @@ public class PatchSettingsActivity extends Activity {
                     ? "Khi bắt đầu phát, nếu video chưa lấp đầy chiều cao màn hình thì tự chuyển sang chế độ cắt hoặc kéo giãn."
                     : "At playback start, crop or stretch the video if it does not fill the screen height.",
                 colors,
-                (switchView, checked) -> MorphePrefs.setAutoFillEnabled(this, checked)
+                (switchView, checked) -> {
+                    MorphePrefs.setAutoFillEnabled(this, checked);
+                    updateAutoFillModeEnabled();
+                }
             );
             addCardDivider(card, colors.divider);
             addAutoFillModeRow(card, vietnamese, dialogTheme, colors);
@@ -407,9 +416,10 @@ public class PatchSettingsActivity extends Activity {
     ) {
         final LinearLayout row = createSelectableRow();
         targetLangRow = row;
+        TextView title = new TextView(this);
+        title.setText(vietnamese ? "Ngôn ngữ đích phụ đề" : "Target subtitle language");
         final TextView summary = addChoiceLabels(
-            row,
-            vietnamese ? "Ngôn ngữ đích phụ đề" : "Target subtitle language",
+            row, title,
             MorpheSubtitles.displayName(MorphePrefs.subtitleTargetLanguage(this), vietnamese),
             colors
         );
@@ -428,33 +438,62 @@ public class PatchSettingsActivity extends Activity {
         PanelColors colors
     ) {
         LinearLayout row = createSelectableRow();
+        autoFillModeRow = row;
         String title = vietnamese
             ? "Khi video chưa lấp đầy chiều cao màn hình"
             : "When the video does not fill the height";
         String[] choices = vietnamese
             ? new String[] { "Cắt (lấp đầy)", "Kéo giãn" }
             : new String[] { "Crop", "Stretch" };
+        autoFillModeTitle = new TextView(this);
+        autoFillModeTitle.setText(title);
         TextView summary = addChoiceLabels(
-            row, title, choices[MorphePrefs.isAutoFillStretch(this) ? 1 : 0], colors
+            row, autoFillModeTitle, choices[MorphePrefs.isAutoFillStretch(this) ? 1 : 0], colors
         );
-        row.setOnClickListener(view -> showChoiceDialog(
-            vietnamese, dialogTheme, colors, title, choices,
-            MorphePrefs.isAutoFillStretch(this) ? 1 : 0,
-            (dialog, which) -> {
-                MorphePrefs.setAutoFillStretch(this, which == 1);
-                summary.setText(choices[which]);
-                dialog.dismiss();
-            }
-        ));
+        row.setOnClickListener(view -> {
+            updateAutoFillModeEnabled();
+            if (!row.isEnabled()) return;
+
+            autoFillModeDialog = showChoiceDialog(
+                vietnamese, dialogTheme, colors, title, choices,
+                MorphePrefs.isAutoFillStretch(this) ? 1 : 0,
+                row::isEnabled,
+                (dialog, which) -> {
+                    if (!MorphePrefs.isAutoFillEnabled(this)) return;
+                    MorphePrefs.setAutoFillStretch(this, which == 1);
+                    summary.setText(choices[which]);
+                    dialog.dismiss();
+                }
+            );
+            autoFillModeDialog.setOnDismissListener(dialog -> autoFillModeDialog = null);
+            updateAutoFillModeEnabled();
+        });
+        updateAutoFillModeEnabled();
         card.addView(row);
     }
 
-    private TextView addChoiceLabels(LinearLayout row, String titleText, String summaryText, PanelColors colors) {
+    private void updateAutoFillModeEnabled() {
+        boolean enabled = MorphePrefs.isAutoFillEnabled(this);
+        float alpha = enabled ? 1.0f : 0.38f;
+        autoFillModeRow.setEnabled(enabled);
+        autoFillModeRow.setAlpha(alpha);
+        autoFillModeTitle.setEnabled(enabled);
+        autoFillModeTitle.setAlpha(alpha);
+
+        if (autoFillModeDialog != null) {
+            ListView choices = autoFillModeDialog.getListView();
+            choices.setEnabled(enabled);
+            choices.setAlpha(alpha);
+            for (int i = 0; i < choices.getChildCount(); i++) {
+                choices.getChildAt(i).setEnabled(enabled);
+            }
+        }
+    }
+
+    private TextView addChoiceLabels(LinearLayout row, TextView title, String summaryText, PanelColors colors) {
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
 
-        TextView title = new TextView(this);
-        title.setText(titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         title.setTextColor(colors.heading);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -513,7 +552,7 @@ public class PatchSettingsActivity extends Activity {
         showChoiceDialog(
             vietnamese, dialogTheme, colors,
             vietnamese ? "Chọn ngôn ngữ đích" : "Select target language",
-            names, selected,
+            names, selected, () -> true,
             (dialog, which) -> {
                 MorphePrefs.setSubtitleTargetLanguage(this, codes[which]);
                 summary.setText(names[which]);
@@ -522,13 +561,14 @@ public class PatchSettingsActivity extends Activity {
         );
     }
 
-    private void showChoiceDialog(
+    private AlertDialog showChoiceDialog(
         boolean vietnamese,
         int dialogTheme,
         PanelColors colors,
         String title,
         String[] names,
         int selected,
+        BooleanSupplier choicesEnabled,
         DialogInterface.OnClickListener onChoice
     ) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this, dialogTheme);
@@ -542,6 +582,7 @@ public class PatchSettingsActivity extends Activity {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 View view = super.getView(position, convertView, parent);
+                view.setEnabled(choicesEnabled.getAsBoolean());
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     if (view instanceof CheckedTextView) {
                         ((CheckedTextView) view).setCheckMarkTintList(
@@ -563,6 +604,7 @@ public class PatchSettingsActivity extends Activity {
         if (dialog.getButton(DialogInterface.BUTTON_NEGATIVE) != null) {
             dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(colors.accent);
         }
+        return dialog;
     }
 
     private void addCardDivider(LinearLayout card, int dividerColor) {
