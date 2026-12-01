@@ -1,3 +1,9 @@
+## [1.7.0-dev.3](https://github.com/kyurem39/mpvEx-patches/compare/v1.7.0-dev.2...v1.7.0-dev.3) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* Match the dimmed look of the fill-style choice with the language choice ([b095305](https://github.com/kyurem39/mpvEx-patches/commit/b095305f94f9d80e716326c9799f75eeef7e57a4))
+
 ## [1.7.0-dev.2](https://github.com/kyurem39/mpvEx-patches/compare/v1.7.0-dev.1...v1.7.0-dev.2) (2026-12-01)
 
 ### 🐛 Bug Fixes
